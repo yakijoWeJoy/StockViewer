@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm init:*)",
+      "Bash(npm install)",
+      "Bash(tree:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run generate-icons:*)",
+      "Bash(pkill:*)",
+      "Bash(npm run dev:*)"
+    ]
+  }
+}

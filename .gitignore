@@ -33,3 +33,7 @@ dist-ssr
 
 # PWA
 dev-dist
+
+# Cloudflare local secrets
+.dev.vars
+.wrangler

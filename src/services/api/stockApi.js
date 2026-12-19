@@ -1,10 +1,11 @@
-import { AlphaVantageApi } from './alphaVantage';
+import { ServerStockApi, apiErrorCode } from './serverApi';
 import { API_CONFIG } from './apiConfig';
 import { LocalStorageService } from '../storage/localStorage';
+import { logger } from '../logging/logger';
 
 class StockApiService {
   constructor() {
-    this.alphaVantage = new AlphaVantageApi();
+    this.api = new ServerStockApi();
     this.cache = {};
   }
 
@@ -19,17 +20,13 @@ class StockApiService {
     }
 
     try {
-      const results = await this.alphaVantage.searchSymbol(query);
-
-      // Filter to only show stocks (not mutual funds, etc.) and US markets
-      return results
-        .filter(stock =>
-          stock.type === 'Equity' &&
-          stock.region === 'United States'
-        )
-        .slice(0, 10); // Limit to top 10 results
+      // The server already filters to US equities and limits to 10 results
+      const results = await this.api.searchSymbol(query);
+      logger.track('stock_search', { query: query.slice(0, 40), results: results.length });
+      return results;
     } catch (error) {
       console.error('Stock search error:', error);
+      logger.logError(error, { source: 'stock_search', query: query.slice(0, 40), code: apiErrorCode(error) });
       throw new Error('Failed to search stocks. Please try again.');
     }
   }
@@ -54,7 +51,7 @@ class StockApiService {
     }
 
     try {
-      const quote = await this.alphaVantage.getQuote(upperSymbol);
+      const quote = await this.api.getQuote(upperSymbol);
 
       // Cache the result
       this.setCachedPrice(upperSymbol, quote);
@@ -62,6 +59,12 @@ class StockApiService {
       return quote;
     } catch (error) {
       console.error(`Stock quote error for ${upperSymbol}:`, error);
+      logger.logError(error, {
+        source: 'stock_quote',
+        symbol: upperSymbol,
+        code: apiErrorCode(error),
+        usedStaleCache: Boolean(cached)
+      });
 
       // If API fails and we have old cached data, return it with a warning
       if (cached) {
@@ -86,16 +89,15 @@ class StockApiService {
     const quotes = {};
     const errors = [];
 
-    // Alpha Vantage doesn't have a batch endpoint in free tier
-    // So we'll fetch one by one with a small delay to avoid rate limits
-    for (const symbol of symbols) {
+    // The server caches quotes at the edge and handles provider rate limits,
+    // so we only need a short pause between calls.
+    for (const [index, symbol] of symbols.entries()) {
       try {
         const quote = await this.getStockQuote(symbol);
         quotes[symbol] = quote;
 
-        // Small delay to respect rate limits (5 calls per minute)
-        if (symbols.indexOf(symbol) < symbols.length - 1) {
-          await this.delay(12000); // 12 seconds between calls
+        if (index < symbols.length - 1) {
+          await this.delay(300);
         }
       } catch (error) {
         console.error(`Failed to get quote for ${symbol}:`, error);

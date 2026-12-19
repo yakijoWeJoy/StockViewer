@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { LocalStorageService } from '../services/storage/localStorage';
+import { logger } from '../services/logging/logger';
 import { calculateProfitLoss, calculateTotalProfitLoss } from '../services/calculations/profitLoss';
 import { calculatePortfolioValue, calculateTotalValue } from '../services/calculations/portfolio';
 
@@ -174,8 +175,10 @@ export function PortfolioProvider({ children }) {
         type: 'BUY_STOCK',
         payload: { symbol, companyName, quantity, price }
       });
+      logger.track('stock_bought', { symbol, quantity, price, total: quantity * price, cashBefore: state.user.currentCash });
       return { success: true };
     } catch (error) {
+      logger.track('stock_buy_failed', { symbol, quantity, price, reason: error.message });
       return { success: false, error: error.message };
     }
   };
@@ -186,8 +189,17 @@ export function PortfolioProvider({ children }) {
         type: 'SELL_STOCK',
         payload: { holdingId, quantity, price }
       });
+      const holding = state.portfolio.find(h => h.id === holdingId);
+      logger.track('stock_sold', {
+        symbol: holding?.symbol,
+        quantity,
+        price,
+        total: quantity * price,
+        profit: holding ? (price - holding.purchasePrice) * quantity : undefined
+      });
       return { success: true };
     } catch (error) {
+      logger.track('stock_sell_failed', { holdingId, quantity, price, reason: error.message });
       return { success: false, error: error.message };
     }
   };
@@ -201,6 +213,7 @@ export function PortfolioProvider({ children }) {
 
   const resetPortfolio = () => {
     if (window.confirm('Are you sure you want to reset your portfolio? This cannot be undone.')) {
+      logger.track('portfolio_reset', { holdings: state.portfolio.length, cash: state.user.currentCash });
       dispatch({ type: 'RESET_PORTFOLIO' });
       LocalStorageService.clear();
     }

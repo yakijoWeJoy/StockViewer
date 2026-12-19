@@ -130,14 +130,22 @@ Node version: 18 or higher
 
 ### Environment Variables
 
-Add these in Cloudflare Pages dashboard:
+Add these in Cloudflare Pages dashboard (Settings > Variables and Secrets).
+Stock API keys are used **only by the server functions** in `functions/api/`, never in the browser.
 
 | Variable | Value | Required |
 |----------|-------|----------|
-| `VITE_ALPHA_VANTAGE_KEY` | Your Alpha Vantage API key | No (demo works) |
-| `VITE_FINNHUB_KEY` | Your Finnhub API key | No (optional) |
+| `FINNHUB_KEY` | Finnhub API key (free, 60 calls/min) | Recommended |
+| `ALPHA_VANTAGE_KEY` | Alpha Vantage API key (free, 25 calls/day) | Fallback |
+| `LOGS_ADMIN_TOKEN` | Any long random string, lets you read logs via `GET /api/log` | Optional |
 | `VITE_STARTING_BALANCE` | 10000 | No (defaults to 10000) |
 | `VITE_CACHE_DURATION` | 300000 | No (defaults to 5 min) |
+
+The old `VITE_ALPHA_VANTAGE_KEY` / `VITE_FINNHUB_KEY` names still work on the server, but rename them
+when you can: anything starting with `VITE_` is meant for the browser.
+
+**Optional KV binding for stored logs:** Settings > Bindings > Add > KV namespace, variable name `LOGS`.
+See [LOGGING.md](LOGGING.md).
 
 ## 🚀 Automatic Deployments
 

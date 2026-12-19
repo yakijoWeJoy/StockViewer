@@ -11,7 +11,8 @@
     "lint": "eslint src --ext js,jsx",
     "format": "prettier --write \"src/**/*.{js,jsx}\"",
     "generate-icons": "node scripts/generate-pwa-icons.js",
-    "create-icons": "node scripts/create-icons.js"
+    "create-icons": "node scripts/create-icons.js",
+    "dev:full": "vite build && npx wrangler pages dev dist --kv LOGS"
   },
   "dependencies": {
     "axios": "^1.6.0",

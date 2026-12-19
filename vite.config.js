@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'));
 
 export default defineConfig({
   plugins: [
@@ -69,30 +72,19 @@ export default defineConfig({
       workbox: {
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/www\.alphavantage\.co\/query.*/i,
-            handler: 'CacheFirst',
+            // Stock data now comes from our own server (/api/quote, /api/search).
+            // Prefer fresh prices, fall back to the last cached one when offline.
+            urlPattern: /\/api\/(quote|search)/i,
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'stock-api-cache',
+              networkTimeoutSeconds: 8,
               expiration: {
                 maxEntries: 100,
-                maxAgeSeconds: 60 * 5
+                maxAgeSeconds: 60 * 60 * 24
               },
               cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/finnhub\.io\/api.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'stock-api-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 5
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
+                statuses: [200]
               }
             }
           },
@@ -119,6 +111,7 @@ export default defineConfig({
             }
           }
         ],
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         cleanupOutdatedCaches: true
       },
@@ -129,6 +122,10 @@ export default defineConfig({
       }
     })
   ],
+
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version)
+  },
 
   base: '/',
 

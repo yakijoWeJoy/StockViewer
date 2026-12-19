@@ -1,7 +1,7 @@
 {
-  "name": "StockViewer - Learn Investing for Kids",
-  "short_name": "StockViewer",
-  "description": "Educational app to teach children about stock market investing through virtual portfolio management",
+  "name": "שוברים את השוק - משחק השקעות לילדים",
+  "short_name": "שוברים את השוק",
+  "description": "משחק השקעות לילדים עם תיק וירטואלי של 100,000 ₪",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -53,6 +53,6 @@
     }
   ],
   "categories": ["education", "finance", "kids"],
-  "lang": "en-US",
-  "dir": "ltr"
+  "lang": "he",
+  "dir": "rtl"
 }

@@ -1,108 +1,58 @@
 import { useNavigate } from 'react-router-dom';
-import { TrendingUp, Wallet, Search, BarChart } from 'lucide-react';
+import { APP_CONFIG, TRADING_COSTS, USD_ILS_RATE } from '../../utils/constants';
+import { formatILS } from '../../utils/formatters';
+
+const steps = [
+  { emoji: '🛒', title: 'בוחרים מניה', text: 'חברות שאתם מכירים: אפל, נייקי, רובלוקס, וגם חברות ישראליות.' },
+  { emoji: '🏷️', title: 'בודקים את החשבון', text: 'לפני כל קנייה רואים בדיוק כמה זה עולה, כולל עמלה ופער מחירים.' },
+  { emoji: '📈', title: 'עוקבים', text: 'המחירים אמיתיים. אם החברה עולה, גם התיק שלכם עולה. ואם יורדת...' },
+  { emoji: '🎓', title: 'לומדים ועולים דרגה', text: 'מדי פעם קופץ "רגע של ידע" קצר. תשובה נכונה = XP.' }
+];
 
 function WelcomeScreen() {
   const navigate = useNavigate();
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-8">
-      {/* Hero Section */}
+    <div className="max-w-3xl mx-auto space-y-8 py-4">
       <div className="text-center">
-        <TrendingUp className="mx-auto text-primary-500 mb-4" size={64} />
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">
-          Welcome to StockViewer!
-        </h1>
-        <p className="text-xl text-gray-600">
-          Learn about stock market investing through fun, hands-on simulation.
-        </p>
+        <p className="text-7xl mb-3">🚀</p>
+        <h1 className="text-4xl font-extrabold text-gray-900 mb-3">שוברים את השוק</h1>
+        <p className="text-xl text-gray-600">משחק שבו אתם המשקיעים. כסף וירטואלי, מניות אמיתיות.</p>
       </div>
 
-      {/* Starting Balance */}
-      <div className="card text-center bg-gradient-to-r from-primary-500 to-primary-600 text-white">
-        <Wallet className="mx-auto mb-4" size={48} />
-        <h2 className="text-2xl font-bold mb-2">You start with</h2>
-        <p className="text-5xl font-bold mb-2">$10,000</p>
-        <p className="text-primary-100">Virtual cash to invest in stocks</p>
+      <div className="card text-center bg-gradient-to-l from-green-400 to-emerald-500 text-white">
+        <p className="text-lg">אתם מתחילים עם</p>
+        <p className="text-6xl font-extrabold my-2">{formatILS(APP_CONFIG.STARTING_BALANCE)}</p>
+        <p>המטרה: להגדיל אותם. האם תצליחו לשבור את השוק? 💪</p>
       </div>
 
-      {/* Features */}
-      <div className="grid md:grid-cols-3 gap-6">
-        <div className="card text-center">
-          <Search className="mx-auto text-primary-500 mb-4" size={40} />
-          <h3 className="font-bold text-lg text-gray-900 mb-2">Search Stocks</h3>
-          <p className="text-gray-600 text-sm">
-            Find and research stocks from real companies
-          </p>
-        </div>
-
-        <div className="card text-center">
-          <TrendingUp className="mx-auto text-primary-500 mb-4" size={40} />
-          <h3 className="font-bold text-lg text-gray-900 mb-2">Build Portfolio</h3>
-          <p className="text-gray-600 text-sm">
-            Buy and sell stocks to create your investment portfolio
-          </p>
-        </div>
-
-        <div className="card text-center">
-          <BarChart className="mx-auto text-primary-500 mb-4" size={40} />
-          <h3 className="font-bold text-lg text-gray-900 mb-2">Track Progress</h3>
-          <p className="text-gray-600 text-sm">
-            Monitor your profits and losses in real-time
-          </p>
-        </div>
-      </div>
-
-      {/* How it Works */}
-      <div className="card">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">How it works</h2>
-        <ol className="space-y-4">
-          <li className="flex gap-4">
-            <span className="flex-shrink-0 w-8 h-8 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold">
-              1
-            </span>
+      <div className="grid sm:grid-cols-2 gap-4">
+        {steps.map((s, i) => (
+          <div key={s.title} className="card flex gap-4">
+            <span className="text-4xl">{s.emoji}</span>
             <div>
-              <h4 className="font-semibold text-gray-900">Search for stocks</h4>
-              <p className="text-gray-600 text-sm">
-                Use the search feature to find stocks you want to invest in
-              </p>
+              <p className="font-extrabold text-gray-900">{i + 1}. {s.title}</p>
+              <p className="text-sm text-gray-600">{s.text}</p>
             </div>
-          </li>
-          <li className="flex gap-4">
-            <span className="flex-shrink-0 w-8 h-8 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold">
-              2
-            </span>
-            <div>
-              <h4 className="font-semibold text-gray-900">Buy stocks</h4>
-              <p className="text-gray-600 text-sm">
-                Choose how many shares to buy based on the current price
-              </p>
-            </div>
-          </li>
-          <li className="flex gap-4">
-            <span className="flex-shrink-0 w-8 h-8 bg-primary-500 text-white rounded-full flex items-center justify-center font-bold">
-              3
-            </span>
-            <div>
-              <h4 className="font-semibold text-gray-900">Watch your portfolio grow</h4>
-              <p className="text-gray-600 text-sm">
-                Track your investments and see if you made a profit or loss
-              </p>
-            </div>
-          </li>
-        </ol>
+          </div>
+        ))}
       </div>
 
-      {/* CTA */}
+      <div className="card bg-yellow-50 border-2 border-yellow-200">
+        <h2 className="text-xl font-extrabold mb-2">🧾 חוקי המשחק</h2>
+        <ul className="space-y-1 text-gray-700 list-disc ps-5">
+          <li>מחיר הקנייה תמיד קצת גבוה ממחיר המכירה (פער של {(TRADING_COSTS.SPREAD * 100).toFixed(1)}%).</li>
+          <li>על כל עסקה יש עמלה: {(TRADING_COSTS.COMMISSION_RATE * 100).toFixed(1)}% מהסכום, ולפחות {TRADING_COSTS.MIN_COMMISSION_ILS} ₪.</li>
+          <li>המניות בדולרים, התיק בשקלים. במשחק: 1$ = {USD_ILS_RATE} ₪.</li>
+          <li>אפשר להתחיל מחדש בכל רגע מהמסך הראשי.</li>
+        </ul>
+      </div>
+
       <div className="text-center">
-        <button
-          onClick={() => navigate('/')}
-          className="btn-primary text-lg px-8 py-3"
-        >
-          Get Started
+        <button onClick={() => navigate('/search')} className="btn-primary text-lg px-10 py-3">
+          יאללה, מתחילים! 🛒
         </button>
-        <p className="text-sm text-gray-500 mt-4">
-          This is a simulation with virtual money. No real money is involved.
-        </p>
+        <p className="text-sm text-gray-500 mt-4">הכסף במשחק לא אמיתי. זו לא המלצה להשקעה.</p>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import StockSearch from './components/stock/StockSearch';
 import Portfolio from './components/portfolio/Portfolio';
 import TransactionHistory from './components/transactions/TransactionHistory';
 import WelcomeScreen from './components/welcome/WelcomeScreen';
+import LearnPage from './components/lessons/LearnPage';
 
 export const router = createBrowserRouter([
   {
@@ -26,6 +27,10 @@ export const router = createBrowserRouter([
       {
         path: 'transactions',
         element: <TransactionHistory />
+      },
+      {
+        path: 'learn',
+        element: <LearnPage />
       },
       {
         path: 'welcome',

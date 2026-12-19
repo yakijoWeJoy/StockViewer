@@ -21,11 +21,13 @@ export default {
         neutral: '#6b7280'
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif']
+        sans: ['Rubik', 'Arial Hebrew', 'system-ui', 'sans-serif']
       },
       animation: {
         'slide-up': 'slideUp 0.3s ease-out',
         'slide-down': 'slideDown 0.3s ease-out',
+        'pop': 'pop 0.35s ease-out',
+        'wiggle': 'wiggle 1s ease-in-out infinite',
       },
       keyframes: {
         slideUp: {
@@ -35,6 +37,14 @@ export default {
         slideDown: {
           '0%': { transform: 'translateY(-100%)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        pop: {
+          '0%': { transform: 'scale(0.85)', opacity: '0' },
+          '100%': { transform: 'scale(1)', opacity: '1' },
+        },
+        wiggle: {
+          '0%, 100%': { transform: 'rotate(-4deg)' },
+          '50%': { transform: 'rotate(4deg)' },
         },
       },
     },

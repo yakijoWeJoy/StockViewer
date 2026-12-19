@@ -1,22 +1,23 @@
+import { Link } from 'react-router-dom';
 import { usePortfolio } from '../../contexts/PortfolioContext';
-import { History, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { format } from 'date-fns';
+import { findFeatured } from '../../data/stocks';
+import { formatILS, formatUSD, formatDate } from '../../utils/formatters';
+import Num from '../common/Num';
 
 function TransactionHistory() {
   const { transactions } = usePortfolio();
 
+  const totalFees = transactions.reduce((sum, t) => sum + (t.commission || 0) + (t.spreadCost || 0), 0);
+
   if (transactions.length === 0) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Transaction History</h1>
-          <p className="text-gray-600 mt-1">View all your buy and sell transactions.</p>
-        </div>
-
+        <h1 className="text-3xl font-extrabold text-gray-900">📜 מה עשיתי</h1>
         <div className="card text-center py-12">
-          <History className="mx-auto text-gray-400 mb-4" size={48} />
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">No transactions yet</h3>
-          <p className="text-gray-600">Your transaction history will appear here.</p>
+          <p className="text-6xl mb-4">📭</p>
+          <h3 className="text-xl font-bold text-gray-900 mb-2">עוד אין עסקאות</h3>
+          <p className="text-gray-600 mb-6">כל קנייה ומכירה שתעשו תופיע כאן, עם כל העמלות.</p>
+          <Link to="/search" className="btn-primary inline-block">לבחור מניה</Link>
         </div>
       </div>
     );
@@ -25,57 +26,58 @@ function TransactionHistory() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Transaction History</h1>
-        <p className="text-gray-600 mt-1">
-          {transactions.length} transaction{transactions.length !== 1 ? 's' : ''} total
-        </p>
+        <h1 className="text-3xl font-extrabold text-gray-900">📜 מה עשיתי</h1>
+        <p className="text-gray-600 mt-1">{transactions.length} עסקאות</p>
       </div>
 
-      {/* Transactions List */}
+      <div className="card bg-yellow-50 border-2 border-yellow-200 flex items-center gap-4">
+        <span className="text-4xl">🧾</span>
+        <div>
+          <p className="font-extrabold text-gray-900">עד עכשיו העסקאות עלו לכם {formatILS(totalFees, { precise: true })}</p>
+          <p className="text-sm text-gray-600">זה סכום כל העמלות והפערים בין מחיר קנייה למכירה. כל עסקה עולה כסף, אז כדאי לחשוב לפני שלוחצים.</p>
+        </div>
+      </div>
+
       <div className="space-y-3">
-        {transactions.map((transaction) => (
-          <div key={transaction.id} className="card hover:shadow-lg transition-shadow">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-lg ${
-                  transaction.type === 'BUY' ? 'bg-green-100' : 'bg-red-100'
-                }`}>
-                  {transaction.type === 'BUY' ? (
-                    <ArrowDownRight className="text-green-600" size={24} />
-                  ) : (
-                    <ArrowUpRight className="text-red-600" size={24} />
+        {transactions.map(t => {
+          const f = findFeatured(t.symbol);
+          const isBuy = t.type === 'BUY';
+          return (
+            <div key={t.id} className="card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl">{f?.emoji || '🏢'}</span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isBuy ? 'bg-sky-100 text-sky-800' : 'bg-orange-100 text-orange-800'}`}>
+                        {isBuy ? 'קנייה' : 'מכירה'}
+                      </span>
+                      <span className="font-extrabold text-gray-900">{f?.nameHe || t.companyName}</span>
+                      <span className="text-sm text-gray-400">{t.symbol}</span>
+                    </div>
+                    <p className="text-sm text-gray-500 mt-1">{formatDate(t.date, 'long')}</p>
+                  </div>
+                </div>
+                <div className="text-end">
+                  <p className="text-sm text-gray-600">
+                    {t.quantity} מניות × <Num>{formatUSD(t.price)}</Num>
+                  </p>
+                  <p className="text-lg font-extrabold text-gray-900">
+                    {isBuy ? 'שילמתם' : 'קיבלתם'} {formatILS(t.total, { precise: true })}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    עמלה {formatILS(t.commission || 0, { precise: true })} · פער מחירים {formatILS(t.spreadCost || 0, { precise: true })}
+                  </p>
+                  {!isBuy && t.profitLoss !== undefined && (
+                    <p className={`text-sm font-bold ${t.profitLoss >= 0 ? 'text-profit' : 'text-loss'}`}>
+                      {t.profitLoss >= 0 ? 'רווח' : 'הפסד'}: <Num>{formatILS(t.profitLoss, { signed: true })}</Num>
+                    </p>
                   )}
                 </div>
-
-                <div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-gray-900">{transaction.symbol}</span>
-                    <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                      transaction.type === 'BUY'
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-red-100 text-red-700'
-                    }`}>
-                      {transaction.type}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600 mt-1">{transaction.companyName}</p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {format(new Date(transaction.date), 'MMM dd, yyyy • hh:mm a')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-right">
-                <p className="font-semibold text-gray-900">
-                  {transaction.quantity} shares @ ${transaction.price.toFixed(2)}
-                </p>
-                <p className="text-lg font-bold text-gray-900 mt-1">
-                  ${transaction.total.toLocaleString()}
-                </p>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

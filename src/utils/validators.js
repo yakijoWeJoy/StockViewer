@@ -1,11 +1,13 @@
+import { ERROR_MESSAGES } from './constants';
+import { quoteBuy, maxAffordableQuantity } from '../services/trading/pricing';
+
 export const isValidStockSymbol = (symbol) => {
   if (!symbol || typeof symbol !== 'string') return false;
-  return /^[A-Z]{1,5}$/.test(symbol.toUpperCase());
+  return /^[A-Z][A-Z.]{0,5}$/.test(symbol.toUpperCase());
 };
 
 export const isValidQuantity = (quantity) => {
-  const num = parseInt(quantity);
-  return Number.isInteger(num) && num > 0;
+  return Number.isInteger(quantity) && quantity > 0;
 };
 
 export const isValidPrice = (price) => {
@@ -13,40 +15,34 @@ export const isValidPrice = (price) => {
   return !isNaN(num) && num > 0;
 };
 
-export const hasSufficientFunds = (cost, availableCash) => {
-  return cost <= availableCash;
-};
+export const hasSufficientFunds = (cost, availableCash) => cost <= availableCash;
 
-export const hasSufficientShares = (quantity, availableShares) => {
-  return quantity <= availableShares;
-};
+export const hasSufficientShares = (quantity, availableShares) => quantity <= availableShares;
 
-export const calculateMaxQuantity = (price, availableCash) => {
-  return Math.floor(availableCash / price);
-};
+// Max shares the kid can buy, fees included
+export const calculateMaxQuantity = (midPriceUsd, availableCash) =>
+  maxAffordableQuantity(midPriceUsd, availableCash);
 
-export const validateBuyTransaction = (symbol, quantity, price, availableCash) => {
+export const validateBuyTransaction = (symbol, quantity, midPriceUsd, availableCash) => {
   const errors = [];
 
-  if (!isValidStockSymbol(symbol)) {
-    errors.push('Invalid stock symbol');
+  if (!isValidStockSymbol(symbol)) errors.push(ERROR_MESSAGES.INVALID_SYMBOL);
+  if (!isValidQuantity(quantity)) errors.push(ERROR_MESSAGES.INVALID_QUANTITY);
+  if (!isValidPrice(midPriceUsd)) errors.push(ERROR_MESSAGES.INVALID_PRICE);
+
+  if (errors.length === 0 && !hasSufficientFunds(quoteBuy(midPriceUsd, quantity).totalIls, availableCash)) {
+    errors.push(ERROR_MESSAGES.INSUFFICIENT_FUNDS);
   }
 
-  if (!isValidQuantity(quantity)) {
-    errors.push('Quantity must be a positive integer');
-  }
+  return { isValid: errors.length === 0, errors };
+};
 
-  if (!isValidPrice(price)) {
-    errors.push('Invalid price');
+export const validateSellTransaction = (quantity, availableShares, midPriceUsd) => {
+  const errors = [];
+  if (!isValidQuantity(quantity)) errors.push(ERROR_MESSAGES.INVALID_QUANTITY);
+  if (!isValidPrice(midPriceUsd)) errors.push(ERROR_MESSAGES.INVALID_PRICE);
+  if (isValidQuantity(quantity) && !hasSufficientShares(quantity, availableShares)) {
+    errors.push(ERROR_MESSAGES.INSUFFICIENT_SHARES);
   }
-
-  const totalCost = quantity * price;
-  if (!hasSufficientFunds(totalCost, availableCash)) {
-    errors.push('Insufficient funds');
-  }
-
-  return {
-    isValid: errors.length === 0,
-    errors
-  };
+  return { isValid: errors.length === 0, errors };
 };

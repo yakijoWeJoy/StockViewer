@@ -1,175 +1,145 @@
 import { useState } from 'react';
-import { Search, TrendingUp, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useStockSearch } from '../../hooks/useStockSearch';
-import BuyStockModal from './BuyStockModal';
+import { CATEGORIES, FEATURED_STOCKS, RISK_LEVELS, findFeatured } from '../../data/stocks';
+import { usePortfolio } from '../../contexts/PortfolioContext';
+import { formatILS } from '../../utils/formatters';
+import TradeModal from './TradeModal';
 import Loading from '../common/Loading';
 import ErrorMessage from '../common/ErrorMessage';
 
+function StockCard({ stock, owned, onPick }) {
+  const risk = RISK_LEVELS[stock.risk];
+  return (
+    <button
+      onClick={() => onPick(stock)}
+      className="card p-4 text-start hover:shadow-xl hover:-translate-y-1 transition-all border-2 border-transparent hover:border-primary-300 flex flex-col"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-4xl">{stock.emoji}</span>
+        {owned && <span className="text-xs font-bold bg-primary-100 text-primary-700 px-2 py-1 rounded-full">בתיק שלי</span>}
+      </div>
+      <p className="font-extrabold text-lg text-gray-900 mt-2">
+        {stock.nameHe} <span className="text-sm font-medium text-gray-400">{stock.symbol}</span>
+      </p>
+      <p className="text-sm text-gray-600 flex-1">{stock.about}</p>
+      <div className="flex items-center justify-between mt-3">
+        <span className={`text-xs font-bold px-2 py-1 rounded-full ${risk.className}`} title={risk.tip}>
+          {risk.emoji} {risk.label}
+        </span>
+        <span className="text-primary-600 font-bold text-sm">לפרטים וקנייה ←</span>
+      </div>
+    </button>
+  );
+}
+
 function StockSearch() {
   const { query, setQuery, results, loading, error } = useStockSearch();
-  const [selectedStock, setSelectedStock] = useState(null);
-  const [showBuyModal, setShowBuyModal] = useState(false);
+  const { portfolio, user } = usePortfolio();
+  const [category, setCategory] = useState('all');
+  const [selected, setSelected] = useState(null);
 
-  const handleSelectStock = (stock) => {
-    setSelectedStock(stock);
-    setShowBuyModal(true);
-  };
-
-  const handleCloseBuyModal = () => {
-    setShowBuyModal(false);
-    setSelectedStock(null);
-  };
+  const owned = new Set(portfolio.map(h => h.symbol));
+  const shown = FEATURED_STOCKS.filter(s => category === 'all' || s.category === category);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Search Stocks</h1>
-        <p className="text-gray-600 mt-1">Find and buy stocks for your portfolio.</p>
+        <h1 className="text-3xl font-extrabold text-gray-900">🛒 בוחרים מניות</h1>
+        <p className="text-gray-600 mt-1">
+          יש לכם <b className="text-green-700">{formatILS(user.currentCash)}</b> בקופה. בחרו חברה שאתם מכירים, ותראו בדיוק כמה זה יעלה.
+        </p>
       </div>
 
-      {/* Search Bar */}
+      {/* How to choose */}
+      <div className="grid sm:grid-cols-3 gap-3 text-sm">
+        <div className="bg-sky-50 rounded-2xl p-3">
+          <b>1. מכירים את החברה?</b>
+          <p className="text-gray-600">קל יותר להבין חברה שאתם משתמשים במוצרים שלה.</p>
+        </div>
+        <div className="bg-yellow-50 rounded-2xl p-3">
+          <b>2. כמה היא קופצת?</b>
+          <p className="text-gray-600">
+            {RISK_LEVELS[1].emoji} רגועה, {RISK_LEVELS[2].emoji} קצת קופצת, {RISK_LEVELS[3].emoji} סוערת: יכולה לעלות או לרדת חזק.
+          </p>
+        </div>
+        <div className="bg-green-50 rounded-2xl p-3">
+          <b>3. לא הכל על אחת</b>
+          <p className="text-gray-600">כמה מניות מתחומים שונים = פחות סיכון.</p>
+        </div>
+      </div>
+
+      {/* Categories */}
+      <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        {CATEGORIES.map(c => (
+          <button
+            key={c.id}
+            onClick={() => setCategory(c.id)}
+            className={`shrink-0 px-4 py-2 rounded-full font-bold text-sm transition-colors ${
+              category === c.id ? 'bg-primary-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-100 shadow-sm'
+            }`}
+          >
+            {c.emoji} {c.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {shown.map(s => (
+          <StockCard key={s.symbol} stock={s} owned={owned.has(s.symbol)} onPick={(st) => setSelected({ symbol: st.symbol, name: st.name })} />
+        ))}
+      </div>
+
+      {/* Free search */}
       <div className="card">
+        <p className="font-bold text-gray-800 mb-2">🔎 מחפשים חברה אחרת? (באנגלית)</p>
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
             type="text"
-            placeholder="Search by stock symbol or company name (e.g., AAPL, Microsoft)..."
+            placeholder="לדוגמה: LEGO, Pepsi, AMD"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            className="w-full ps-10 pe-10 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
           {query && (
-            <button
-              onClick={() => setQuery('')}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
+            <button onClick={() => setQuery('')} className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" aria-label="ניקוי">
               <X size={20} />
             </button>
           )}
         </div>
+        {query && query.length < 2 && <p className="text-sm text-gray-500 mt-2">כתבו לפחות 2 אותיות</p>}
 
-        {query && query.length < 2 && (
-          <p className="text-sm text-gray-500 mt-2">
-            Type at least 2 characters to search
-          </p>
+        {loading && <Loading message="מחפשים..." />}
+        {error && !loading && <div className="mt-3"><ErrorMessage title="החיפוש לא הצליח" message="נסו שוב עוד רגע." /></div>}
+
+        {!loading && !error && results.length > 0 && (
+          <div className="mt-3 divide-y">
+            {results.map(stock => {
+              const f = findFeatured(stock.symbol);
+              return (
+                <button
+                  key={stock.symbol}
+                  onClick={() => setSelected(stock)}
+                  className="w-full flex items-center justify-between py-3 px-2 hover:bg-gray-50 rounded-lg text-start"
+                >
+                  <span>
+                    <span className="font-bold">{f ? `${f.emoji} ${f.nameHe}` : stock.name}</span>{' '}
+                    <span className="text-gray-400 text-sm">{stock.symbol}</span>
+                  </span>
+                  <span className="text-primary-600 font-bold text-sm">לפרטים ←</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!loading && !error && query.length >= 2 && results.length === 0 && (
+          <p className="text-gray-600 mt-3">לא מצאנו את "{query}". נסו את השם באנגלית או את הסימול (למשל AAPL).</p>
         )}
       </div>
 
-      {/* Loading State */}
-      {loading && (
-        <div className="card">
-          <Loading message="Searching for stocks..." />
-        </div>
-      )}
-
-      {/* Error State */}
-      {error && !loading && (
-        <ErrorMessage message={error} />
-      )}
-
-      {/* Search Results */}
-      {!loading && !error && results.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-600">
-            Found {results.length} result{results.length !== 1 ? 's' : ''}
-          </p>
-
-          {results.map((stock) => (
-            <div
-              key={stock.symbol}
-              className="card hover:shadow-lg transition-shadow cursor-pointer"
-              onClick={() => handleSelectStock(stock)}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="bg-primary-100 p-3 rounded-lg">
-                    <TrendingUp className="text-primary-600" size={24} />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold text-lg text-gray-900">{stock.symbol}</span>
-                      <span className="px-2 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded">
-                        {stock.region}
-                      </span>
-                    </div>
-                    <p className="text-gray-600 mt-1">{stock.name}</p>
-                    <p className="text-sm text-gray-500 mt-1">
-                      {stock.type} • {stock.currency}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelectStock(stock);
-                  }}
-                  className="btn-primary"
-                >
-                  View Details
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!loading && !error && query && query.length >= 2 && results.length === 0 && (
-        <div className="card text-center py-12">
-          <Search className="mx-auto text-gray-400 mb-4" size={48} />
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">No results found</h3>
-          <p className="text-gray-600">
-            No stocks found for "{query}". Try a different search term.
-          </p>
-        </div>
-      )}
-
-      {/* Initial State */}
-      {!loading && !error && !query && (
-        <div className="card text-center py-12">
-          <Search className="mx-auto text-gray-400 mb-4" size={48} />
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">Search for stocks</h3>
-          <p className="text-gray-600 mb-4">
-            Enter a stock symbol (e.g., AAPL) or company name (e.g., Apple) to get started.
-          </p>
-          <div className="flex flex-wrap gap-2 justify-center mt-6">
-            <button
-              onClick={() => setQuery('AAPL')}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors"
-            >
-              Apple (AAPL)
-            </button>
-            <button
-              onClick={() => setQuery('MSFT')}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors"
-            >
-              Microsoft (MSFT)
-            </button>
-            <button
-              onClick={() => setQuery('GOOGL')}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors"
-            >
-              Google (GOOGL)
-            </button>
-            <button
-              onClick={() => setQuery('TSLA')}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors"
-            >
-              Tesla (TSLA)
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Buy Stock Modal */}
-      {showBuyModal && selectedStock && (
-        <BuyStockModal
-          stock={selectedStock}
-          onClose={handleCloseBuyModal}
-        />
-      )}
+      {selected && <TradeModal mode="buy" stock={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

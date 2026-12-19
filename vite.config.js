@@ -10,9 +10,11 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'icons/*.png', 'robots.txt'],
 
       manifest: {
-        name: 'StockViewer - Learn Investing for Kids',
-        short_name: 'StockViewer',
-        description: 'Educational app to teach children about stock market investing',
+        name: 'שוברים את השוק - משחק השקעות לילדים',
+        short_name: 'שוברים את השוק',
+        description: 'משחק השקעות לילדים עם תיק וירטואלי של 100,000 ₪',
+        lang: 'he',
+        dir: 'rtl',
         theme_color: '#3b82f6',
         background_color: '#ffffff',
         display: 'standalone',

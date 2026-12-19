@@ -1,8 +1,11 @@
 import { createContext, useContext, useReducer, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { LocalStorageService } from '../services/storage/localStorage';
-import { calculateProfitLoss, calculateTotalProfitLoss } from '../services/calculations/profitLoss';
+import { calculateProfitLoss, calculateTotalProfitLoss, currentMidPrice } from '../services/calculations/profitLoss';
 import { calculatePortfolioValue, calculateTotalValue } from '../services/calculations/portfolio';
+import { quoteBuy, quoteSell } from '../services/trading/pricing';
+import { validateBuyTransaction, validateSellTransaction } from '../utils/validators';
+import { APP_CONFIG } from '../utils/constants';
 
 const PortfolioContext = createContext();
 
@@ -13,124 +16,86 @@ const STORAGE_KEYS = {
   PRICE_CACHE: 'stockviewer_price_cache'
 };
 
-const initialState = {
-  user: {
-    startingBalance: 10000,
-    currentCash: 10000,
-    createdAt: Date.now()
-  },
-  portfolio: [],
-  transactions: [],
-  priceCache: {}
-};
+function createInitialState() {
+  return {
+    user: {
+      startingBalance: APP_CONFIG.STARTING_BALANCE,
+      currentCash: APP_CONFIG.STARTING_BALANCE,
+      currency: 'ILS',
+      dataVersion: APP_CONFIG.DATA_VERSION,
+      createdAt: Date.now()
+    },
+    portfolio: [],
+    transactions: [],
+    priceCache: {}
+  };
+}
+
+// Read the saved game synchronously, so the first save never overwrites it.
+// Saves from the old dollar version start fresh.
+function loadSavedState() {
+  const fresh = createInitialState();
+  const user = LocalStorageService.load(STORAGE_KEYS.USER);
+  const priceCache = LocalStorageService.load(STORAGE_KEYS.PRICE_CACHE) || {};
+
+  if (user && user.dataVersion === APP_CONFIG.DATA_VERSION) {
+    return {
+      user,
+      portfolio: LocalStorageService.load(STORAGE_KEYS.PORTFOLIO) || [],
+      transactions: LocalStorageService.load(STORAGE_KEYS.TRANSACTIONS) || [],
+      priceCache
+    };
+  }
+  return { ...fresh, priceCache };
+}
 
 function portfolioReducer(state, action) {
   switch (action.type) {
     case 'LOAD_DATA':
       return { ...state, ...action.payload };
 
+    // Payload is already validated and priced by buyStock()
     case 'BUY_STOCK': {
-      const { symbol, companyName, quantity, price } = action.payload;
-      const totalCost = quantity * price;
-
-      if (totalCost > state.user.currentCash) {
-        throw new Error('Insufficient funds');
-      }
-
-      const newHolding = {
-        id: uuidv4(),
-        symbol,
-        companyName,
-        quantity,
-        purchasePrice: price,
-        purchaseDate: Date.now(),
-        totalCost
-      };
-
-      const newTransaction = {
-        id: uuidv4(),
-        type: 'BUY',
-        symbol,
-        companyName,
-        quantity,
-        price,
-        total: totalCost,
-        date: Date.now()
-      };
-
+      const { holding, transaction } = action.payload;
       return {
         ...state,
-        user: {
-          ...state.user,
-          currentCash: state.user.currentCash - totalCost
-        },
-        portfolio: [...state.portfolio, newHolding],
-        transactions: [newTransaction, ...state.transactions]
+        user: { ...state.user, currentCash: state.user.currentCash - transaction.total },
+        portfolio: [...state.portfolio, holding],
+        transactions: [transaction, ...state.transactions]
       };
     }
 
     case 'SELL_STOCK': {
-      const { holdingId, quantity, price } = action.payload;
+      const { holdingId, quantity, transaction } = action.payload;
       const holding = state.portfolio.find(h => h.id === holdingId);
+      if (!holding) return state;
 
-      if (!holding) {
-        throw new Error('Holding not found');
-      }
-
-      if (quantity > holding.quantity) {
-        throw new Error('Insufficient shares');
-      }
-
-      const totalRevenue = quantity * price;
-
-      const newTransaction = {
-        id: uuidv4(),
-        type: 'SELL',
-        symbol: holding.symbol,
-        companyName: holding.companyName,
-        quantity,
-        price,
-        total: totalRevenue,
-        date: Date.now()
-      };
-
-      let updatedPortfolio;
-      if (quantity === holding.quantity) {
-        updatedPortfolio = state.portfolio.filter(h => h.id !== holdingId);
-      } else {
-        updatedPortfolio = state.portfolio.map(h =>
-          h.id === holdingId
-            ? {
-                ...h,
-                quantity: h.quantity - quantity,
-                totalCost: h.totalCost * ((h.quantity - quantity) / h.quantity)
-              }
-            : h
-        );
-      }
+      const updatedPortfolio =
+        quantity >= holding.quantity
+          ? state.portfolio.filter(h => h.id !== holdingId)
+          : state.portfolio.map(h =>
+              h.id === holdingId
+                ? {
+                    ...h,
+                    quantity: h.quantity - quantity,
+                    totalCost: h.totalCost * ((h.quantity - quantity) / h.quantity)
+                  }
+                : h
+            );
 
       return {
         ...state,
-        user: {
-          ...state.user,
-          currentCash: state.user.currentCash + totalRevenue
-        },
+        user: { ...state.user, currentCash: state.user.currentCash + transaction.total },
         portfolio: updatedPortfolio,
-        transactions: [newTransaction, ...state.transactions]
+        transactions: [transaction, ...state.transactions]
       };
     }
 
     case 'UPDATE_PRICE_CACHE':
-      return {
-        ...state,
-        priceCache: {
-          ...state.priceCache,
-          ...action.payload
-        }
-      };
+      return { ...state, priceCache: { ...state.priceCache, ...action.payload } };
 
     case 'RESET_PORTFOLIO':
-      return initialState;
+      return createInitialState();
 
     default:
       return state;
@@ -138,29 +103,8 @@ function portfolioReducer(state, action) {
 }
 
 export function PortfolioProvider({ children }) {
-  const [state, dispatch] = useReducer(portfolioReducer, initialState);
+  const [state, dispatch] = useReducer(portfolioReducer, undefined, loadSavedState);
 
-  // Load data from localStorage on mount
-  useEffect(() => {
-    const user = LocalStorageService.load(STORAGE_KEYS.USER);
-    const portfolio = LocalStorageService.load(STORAGE_KEYS.PORTFOLIO);
-    const transactions = LocalStorageService.load(STORAGE_KEYS.TRANSACTIONS);
-    const priceCache = LocalStorageService.load(STORAGE_KEYS.PRICE_CACHE);
-
-    if (user || portfolio || transactions || priceCache) {
-      dispatch({
-        type: 'LOAD_DATA',
-        payload: {
-          user: user || initialState.user,
-          portfolio: portfolio || initialState.portfolio,
-          transactions: transactions || initialState.transactions,
-          priceCache: priceCache || initialState.priceCache
-        }
-      });
-    }
-  }, []);
-
-  // Save data to localStorage whenever state changes
   useEffect(() => {
     LocalStorageService.save(STORAGE_KEYS.USER, state.user);
     LocalStorageService.save(STORAGE_KEYS.PORTFOLIO, state.portfolio);
@@ -168,65 +112,101 @@ export function PortfolioProvider({ children }) {
     LocalStorageService.save(STORAGE_KEYS.PRICE_CACHE, state.priceCache);
   }, [state]);
 
-  const buyStock = (symbol, companyName, quantity, price) => {
-    try {
-      dispatch({
-        type: 'BUY_STOCK',
-        payload: { symbol, companyName, quantity, price }
-      });
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
+  /** Buy at the ask price, plus commission. midPriceUsd is the market price. */
+  const buyStock = (symbol, companyName, quantity, midPriceUsd) => {
+    const validation = validateBuyTransaction(symbol, quantity, midPriceUsd, state.user.currentCash);
+    if (!validation.isValid) return { success: false, error: validation.errors[0] };
+
+    const q = quoteBuy(midPriceUsd, quantity);
+    const now = Date.now();
+    const holding = {
+      id: uuidv4(),
+      symbol,
+      companyName,
+      quantity,
+      purchasePrice: q.pricePerShareUsd,
+      purchaseMidPrice: midPriceUsd,
+      purchaseRate: q.rate,
+      purchaseDate: now,
+      totalCost: q.totalIls
+    };
+    const transaction = {
+      id: uuidv4(),
+      type: 'BUY',
+      symbol,
+      companyName,
+      quantity,
+      price: q.pricePerShareUsd,
+      midPrice: midPriceUsd,
+      rate: q.rate,
+      subtotal: q.subtotalIls,
+      commission: q.commissionIls,
+      spreadCost: q.spreadCostIls,
+      total: q.totalIls,
+      date: now
+    };
+
+    dispatch({ type: 'BUY_STOCK', payload: { holding, transaction } });
+    return { success: true, transaction };
   };
 
-  const sellStock = (holdingId, quantity, price) => {
-    try {
-      dispatch({
-        type: 'SELL_STOCK',
-        payload: { holdingId, quantity, price }
-      });
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
+  /** Sell at the bid price, minus commission. */
+  const sellStock = (holdingId, quantity, midPriceUsd) => {
+    const holding = state.portfolio.find(h => h.id === holdingId);
+    if (!holding) return { success: false, error: 'המניה לא נמצאה בתיק' };
+
+    const validation = validateSellTransaction(quantity, holding.quantity, midPriceUsd);
+    if (!validation.isValid) return { success: false, error: validation.errors[0] };
+
+    const q = quoteSell(midPriceUsd, quantity);
+    const costOfSold = holding.totalCost * (quantity / holding.quantity);
+    const transaction = {
+      id: uuidv4(),
+      type: 'SELL',
+      symbol: holding.symbol,
+      companyName: holding.companyName,
+      quantity,
+      price: q.pricePerShareUsd,
+      midPrice: midPriceUsd,
+      rate: q.rate,
+      subtotal: q.subtotalIls,
+      commission: q.commissionIls,
+      spreadCost: q.spreadCostIls,
+      total: q.totalIls,
+      profitLoss: q.totalIls - costOfSold,
+      date: Date.now()
+    };
+
+    dispatch({ type: 'SELL_STOCK', payload: { holdingId, quantity, transaction } });
+    return { success: true, transaction };
   };
 
   const updatePriceCache = (prices) => {
-    dispatch({
-      type: 'UPDATE_PRICE_CACHE',
-      payload: prices
-    });
+    dispatch({ type: 'UPDATE_PRICE_CACHE', payload: prices });
   };
 
   const resetPortfolio = () => {
-    if (window.confirm('Are you sure you want to reset your portfolio? This cannot be undone.')) {
+    if (window.confirm('להתחיל משחק חדש? כל המניות וההיסטוריה יימחקו ותקבלו שוב 100,000 ₪.')) {
       dispatch({ type: 'RESET_PORTFOLIO' });
       LocalStorageService.clear();
     }
   };
 
-  // Calculate portfolio metrics
   const portfolioValue = calculatePortfolioValue(state.portfolio, state.priceCache);
   const totalValue = calculateTotalValue(state.portfolio, state.priceCache, state.user.currentCash);
   const totalStats = calculateTotalProfitLoss(state.portfolio, state.priceCache);
 
-  // Get holding with current price data
   const getHoldingWithCurrentData = (holding) => {
-    const currentPrice = state.priceCache[holding.symbol]?.price || holding.purchasePrice;
-    const { currentValue, profitLoss, profitLossPercent } = calculateProfitLoss(holding, currentPrice);
-
+    const currentPrice = currentMidPrice(holding, state.priceCache);
     return {
       ...holding,
       currentPrice,
-      currentValue,
-      profitLoss,
-      profitLossPercent,
+      ...calculateProfitLoss(holding, currentPrice),
+      changePercent: state.priceCache[holding.symbol]?.changePercent,
       isStale: state.priceCache[holding.symbol]?.isStale || false
     };
   };
 
-  // Get all holdings with current data
   const holdingsWithData = state.portfolio.map(getHoldingWithCurrentData);
 
   const value = {
@@ -242,11 +222,7 @@ export function PortfolioProvider({ children }) {
     getHoldingWithCurrentData
   };
 
-  return (
-    <PortfolioContext.Provider value={value}>
-      {children}
-    </PortfolioContext.Provider>
-  );
+  return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;
 }
 
 export function usePortfolio() {
